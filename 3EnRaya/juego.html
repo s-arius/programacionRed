@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>3 en Raya Online</title>
+    <style>
+        .tablero {
+            display: grid;
+            grid-template-columns: repeat(3, 80px);
+            grid-gap: 5px;
+            margin-top: 20px;
+            
+        }
+        .casilla {
+            width: 80px;
+            height: 80px;
+            border: 2px solid black;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2em;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+    <h1>3 en Raya Online</h1>
+    Servidor: 
+    <input id="servidor" value="localhost">
+    <button onclick="conectar()">Conectar</button>
+
+<div id="info"></div>
+<div class="tablero" id="tablero"></div>
+
+<script>
+    let servidor = null;
+    let simbolo = null;
+    let miTurno = false;
+
+    const tableroHTML = document.getElementById("tablero");
+    for (let i = 0; i < 9; i++) {
+        const casilla = document.createElement("div");
+        casilla.className = "casilla";
+        casilla.id = "c" + i;
+        casilla.addEventListener("click", () => jugar(i));
+        tableroHTML.appendChild(casilla);
+    }
+
+    function conectar() {
+        let direccionServidor = document.getElementById("servidor").value;
+        servidor = new WebSocket("ws://" + direccionServidor + ":8080");
+
+        servidor.onmessage = recibirMensaje;
+        servidor.onclose = () => alert("Conexión cerrada");
+    }
+
+    function recibirMensaje(evento) {
+        const paquete = JSON.parse(evento.data);
+        const tipo = paquete.tipo;
+        const datos = paquete.datos;
+
+        if (tipo == "asignacion") {
+            simbolo = datos.simbolo;
+            document.getElementById("info").innerText = "Eres " + simbolo;
+        }
+        if (tipo == "inicio") {
+            alert(datos.mensaje);
+            miTurno = (simbolo == datos.turno);
+        }
+        if (tipo == "tirada") {
+            document.getElementById("c" + datos.posicion).innerText = datos.simbolo;
+            miTurno = (simbolo == datos.siguiente);
+            if (miTurno) alert("Es tu turno");
+        }
+        if (tipo == "error") {
+            alert(datos.mensaje);
+        }
+        if (tipo == "fin") {
+            alert(datos.mensaje);
+        }
+        if (tipo == "reinicio") {
+            for (let i = 0; i < 9; i++) {
+                document.getElementById("c" + i).innerText = "";
+            }
+        }
+    }
+
+    function jugar(posicion) {
+        if (!miTurno) {
+            alert("No es tu turno");
+            return;
+        }
+        servidor.send(JSON.stringify({
+            tipo: "tirada",
+            datos: { posicion, simbolo }
+        }));
+    }
+</script>
+</body>
+</html>
